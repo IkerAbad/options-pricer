@@ -73,8 +73,9 @@ slice. The quotes come from a synthetic term structure with 0.1 % price noise.
 | 1.00 | 0.0251 | 0.1205 | -0.368 | -0.071 | 0.184 | 0.000832 |
 | 2.00 | 0.0651 | 0.0954 | -0.346 | -0.075 | 0.153 | 0.000278 |
 
-`a` grows with maturity, which is the shape you expect when short-dated
-volatility is higher than long-dated volatility.
+`a` grows with maturity because SVI is written in total variance, `vol^2 * T`,
+which accumulates with time. At-the-money volatility itself falls with maturity
+in this example.
 
 ## Options on a forward
 
@@ -130,14 +131,14 @@ leans on the liquid strikes instead of treating a tight quote and a wide one as
 equally informative.
 
 The short expiry is the hard one. A five-parameter SVI cannot follow the full
-curvature of a 33-day crypto smile, and the fit leaves 1.57 vol points of RMSE.
-That is visible in the last figure and it is reported, not hidden.
+curvature of a 33-day crypto smile, and the fit leaves 1.86 vol points of RMSE.
+That is visible in the real volatility smile figure.
 
 The snapshot is downloaded by `scripts/fetch_binance.py` and versioned so the
 repository works without network access. `scripts/real_smile.py` rebuilds the
 figure from the CSV.
 
-The same pipeline runs on ETH, with 200 quotes and RMSE between 0.45 and 1.37
+The same pipeline runs on ETH, with 200 quotes and RMSE between 0.43 and 1.53
 vol points. The two extra figures show the ETH smile and the three BTC slices in
 three dimensions.
 
@@ -162,7 +163,8 @@ Black-Scholes throughput, 100,000 prices with strikes from 80 to 120:
 | 84.9 ms | 1,178,285 |
 
 The closed form uses `math.erfc` instead of `scipy.stats.norm.cdf`. The change
-multiplied throughput by a hundred and left every price bit-for-bit identical.
+multiplied throughput by about a hundred. Prices agree to within 1e-13; they are
+not bit-for-bit identical.
 
 The vectorised path takes one million prices at once:
 
@@ -185,8 +187,8 @@ is fitted on two thirds of the strikes and scored on the rest:
 
 The test error stays close to the train error, so the fit generalises to strikes
 it never saw. The interval for `a` hits the lower bound on two slices, which is
-the honest reading: five SVI parameters are not uniquely identified by a handful
-of quotes, and `a` and `b` trade off against each other.
+the honest reading: five SVI parameters are not uniquely identified even with
+75 to 85 quotes per expiry, and `a` and `b` trade off against each other.
 
 SSVI fits one surface with three parameters instead of five per expiry. On the
 same snapshot:
@@ -242,7 +244,7 @@ table uses 200,000 paths and 100 steps.
 
 The Asian is much cheaper than the European because averaging removes variance.
 The barrier converges to the European price as the level moves away, which is
-what the last figure shows.
+what the barrier figure shows.
 
 Barriers are monitored at the simulation steps, not continuously. That
 overprices knock-outs slightly, because a path can cross and come back between
@@ -296,15 +298,14 @@ moneyness: `w(k, T2) >= w(k, T1)` for `T2 > T1`.
 On the real snapshot the three slices are butterfly-free: zero per cent of the
 grid points violate `g >= 0`. Calendar is tighter. Fitting each expiry
 independently leaves a gap between the first two expiries, so the long slice is
-refitted with the constraint imposed by SLSQP. The gap becomes -8.55e-14, which
+refitted with the constraint imposed by SLSQP. The gap becomes about -1e-13, which
 is numerical noise, and the price is a worse fit: with weights and the hard
 constraint, the last two slices land at 0.0038 and 0.0062 of RMSE.
 
 The hard constraint is opt-in through `hard_calendar=True`. SLSQP can fail to
-converge on a difficult slice, so the default remains the soft penalty.
-
-That is a soft constraint, not a theorem. A hard guarantee needs an optimizer
-with explicit non-linear constraints, and it is not implemented.
+converge on a difficult slice, so the default remains the soft penalty. Even the
+hard version is imposed on a grid of log-moneyness points, so it says nothing
+formal about the space between them.
 
 ## What it does
 
@@ -338,7 +339,7 @@ with explicit non-linear constraints, and it is not implemented.
 - Dependency audit with pip-audit in CI.
 - Butterfly and calendar diagnostics, plus a soft calendar penalty between
   consecutive expiries.
-- Six figures that regenerate from a script.
+- Figures that regenerate from scripts.
 
 ## Install
 
@@ -404,8 +405,8 @@ rows = calibrate_surface(100, 0.03, expiries, [90, 95, 100, 105, 110], quotes)
 - Rates are continuously compounded.
 - Vega is the derivative with respect to volatility in units (0.20, not 20).
 - Theta is the derivative with respect to time, per year.
-- No dividends in the closed form. The binomial tree takes a continuous
-  dividend yield.
+- The closed form and the binomial tree both take a continuous dividend yield,
+  zero by default. Discrete dividends are not supported.
 - The SVI form is the raw parametrisation,
   `w(k) = a + b * (rho * (k - m) + sqrt((k - m)^2 + sigma^2))`, with
   `k = ln(K / F)` and `w = vol^2 * T`.
@@ -443,8 +444,8 @@ rows = calibrate_surface(100, 0.03, expiries, [90, 95, 100, 105, 110], quotes)
 - Property tests with Hypothesis: put-call parity, monotonicity in spot and
   strike, and Greek bounds over random valid inputs.
 - Vectorised prices matching the scalar version element by element.
-- Bootstrap intervals containing the point estimate and out-of-sample error
-  below the in-sample error on a synthetic smile.
+- Bootstrap intervals containing the point estimate, and an out-of-sample error
+  below two vol points on a synthetic smile.
 
 CI runs the suite and rebuilds the figures on Ubuntu and Windows, Python 3.12,
 3.13 and 3.14.
@@ -469,23 +470,22 @@ mypy src/options_pricer
 pytest --cov=options_pricer --cov-report=term-missing
 ```
 
-Line coverage is 93 % with branch coverage enabled. CI runs lint, format, types,
+Coverage is 95 % with branches included. CI runs lint, format, types,
 tests and coverage on Ubuntu and Windows with Python 3.12, 3.13 and 3.14.
 
 ## Limitations
 
 - The American price comes from a binomial tree, not from the free boundary. The
-  tree costs O(steps^2) and carries a discretisation error of a few cents at
-  1,000 steps. The premium is the difference between two trees, so that error
+  tree costs O(steps^2) and carries a discretisation error of about 0.002 at
+  1,000 steps in the reference case. The premium is the difference between two trees, so that error
   partially cancels.
 - Exotic payoffs beyond Asians and barriers: no lookbacks, no cliquets, no
   Bermudan schedules.
-- Barrier monitoring is discrete at the simulation steps. Continuous monitoring
-  needs a Brownian bridge correction or a much finer time grid.
-- No Greeks for path-dependent options: delta, gamma and vega are available
-  through two estimators, and the comparison is documented. The likelihood ratio
-  vega needs about a million paths to be competitive, and the barrier gamma
-  remains noisy.
+- Barrier monitoring is discrete at the simulation steps by default. The
+  `--continuous` flag applies a Brownian bridge crossing probability between
+  steps.
+- Path-dependent Greeks are simulation estimates. The likelihood ratio vega needs
+  about a million paths to be competitive, and the barrier gamma remains noisy.
 - Black-Scholes assumes constant volatility and lognormal returns. The smile in
   the second figure exists because that assumption is false.
 - The surface is an interpolation of the five SVI parameters in log time between
@@ -496,8 +496,8 @@ tests and coverage on Ubuntu and Windows with Python 3.12, 3.13 and 3.14.
   meant to be read as ground truth.
 - The hard calendar constraint uses SLSQP, which can fail to converge on a
   difficult slice. The fitted parameters are a local optimum, not a global one.
-- The real data is a single snapshot of Binance BTC options. There is no time
-  series, no second underlying and no execution costs.
+- The real data is small: one BTC and one ETH snapshot with bid and ask, and five
+  daily BTC chains rebuilt from last trades. There are no execution costs.
 
 ## Español
 
@@ -536,7 +536,7 @@ El ajuste se comprueba contra dos condiciones de no arbitraje. La de mariposa,
 con la función de Gatheral, no se viola en ningún punto de las tres slices. La de
 calendario sí: calibrando cada vencimiento por separado, la varianza total cae al
 alargar el plazo. Al reajustar la slice larga con la restricción impuesta por
-SLSQP, la violación desaparece, el gap queda en -8,55e-14, a cambio de empeorar
+SLSQP, la violación desaparece, el gap queda en torno a -1e-13, a cambio de empeorar
 el ajuste: con pesos y restricción dura, los dos últimos vencimientos quedan en
 0,0038 y 0,0062 de RMSE.
 
@@ -568,12 +568,12 @@ de la volatilidad implícita, la calibración de una sonrisa, la estabilidad de 
 estructura temporal, las propiedades del ejercicio anticipado, la calibración del
 snapshot real, los diagnósticos de mariposa y calendario, y las relaciones entre
 asiáticas, barreras y europeas. Vanna, volga y charm se comprueban contra
-diferencias finitas centrales de delta y vega. La cobertura de línea es del 93 %
-con cobertura de ramas, y el CI ejecuta ruff, mypy, los tests y la cobertura en
+diferencias finitas centrales de delta y vega. La cobertura es del 95 %
+con ramas incluidas, y el CI ejecuta ruff, mypy, los tests y la cobertura en
 Ubuntu y Windows con Python 3.12, 3.13 y 3.14.
 
-El mismo proceso se aplica a ETH, con 200 cotizaciones y un RMSE de entre 0,45 y
-1,37 puntos de volatilidad. El benchmark de calibración de una slice real da
+El mismo proceso se aplica a ETH, con 200 cotizaciones y un RMSE de entre 0,43 y
+1,53 puntos de volatilidad. El benchmark de calibración de una slice real da
 14,80 ms de mediana con la penalización suave y 16,44 ms con la restricción dura
 de SLSQP.
 
@@ -581,8 +581,8 @@ La validación fuera de muestra usa dos tercios de los strikes para calibrar y e
 resto para medir. En el snapshot de BTC, el RMSE de test va de 0,0020 a 0,0175,
 siempre cerca del de entrenamiento. Los intervalos bootstrap de los parámetros
 SVI se solapan entre sí y el de `a` toca la cota inferior en dos vencimientos.
-Eso no es un fallo del código: cinco parámetros no quedan identificados por una
-docena de cotizaciones, y `a` y `b` se compensan.
+Eso no es un fallo del código: cinco parámetros no quedan identificados ni con
+75 a 85 cotizaciones por vencimiento, y `a` y `b` se compensan.
 
 También hay un ajuste SSVI de superficie completa con tres parámetros globales.
 En el mismo snapshot queda libre de arbitraje, con rho -0,3318, eta 1,0639 y

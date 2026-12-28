@@ -87,7 +87,7 @@ First stable release.
 - SVI parameters serialise to and from plain dictionaries.
 - Benchmarks for the SVI calibration, the Monte Carlo engine and Black-Scholes.
 - Black-Scholes moved from `scipy.stats.norm` to `math.erfc`, a hundred times
-  faster with identical prices.
+  faster, with prices equal to within 1e-13.
 - Cross-checks against QuantLib for European and American prices.- Branch coverage, mypy on the scripts and Python 3.14 in CI.
 - 101 tests, 94 % branch coverage.
 
