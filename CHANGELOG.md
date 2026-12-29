@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `barrier --continuous` now applies to the price. It was ignored unless
+  `--greeks` was also given.
+
 ## 1.1.0
 
 - Five daily BTC option chains reconstructed from Binance option klines, with

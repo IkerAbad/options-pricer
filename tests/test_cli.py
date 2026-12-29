@@ -335,3 +335,23 @@ def test_real_command(capsys) -> None:
     assert code == 0
     assert "2026-12-25" in out
     assert "60875" in out
+
+
+def test_barrier_continuous_flag_changes_the_price(capsys) -> None:
+    import json
+
+    from options_pricer import barrier_price
+
+    arguments = "barrier --spot 100 --strike 100 --rate 0.05 --expiry 1 --barrier 120"
+    arguments += " --steps 20 --paths 5000 --json"
+
+    assert main(arguments.split()) == 0
+    discrete = json.loads(capsys.readouterr().out)["price"]
+    assert main([*arguments.split(), "--continuous"]) == 0
+    continuous = json.loads(capsys.readouterr().out)["price"]
+
+    expected = barrier_price(
+        "call", 100, 100, 0.05, 0.2, 1.0, 120, steps=20, paths=5_000, continuous=True
+    )
+    assert continuous < discrete
+    assert continuous == expected.price

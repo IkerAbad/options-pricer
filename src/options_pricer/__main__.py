@@ -260,6 +260,7 @@ def main(argv: list[str] | None = None) -> int:
             steps=args.steps,
             paths=args.paths,
             seed=args.seed,
+            continuous=args.continuous,
         )
         if args.json:
             _emit({"kind": args.kind, "barrier": args.barrier, **asdict(barrier_result)})
