@@ -67,6 +67,18 @@ theta by bump and reprice. `--continuous` uses a Brownian bridge crossing
 probability between steps, which approximates continuous monitoring without
 refining the time grid.
 
+## lookback
+
+```
+options-pricer lookback --spot 100 --rate 0.05 --vol 0.2 --expiry 1 --continuous
+options-pricer lookback --spot 100 --strike 110 --rate 0.05 --vol 0.2 --expiry 1
+```
+
+Lookback option. The strike floats when `--strike` is missing. The extreme is
+observed at the steps, or sampled from the Brownian bridge between them with
+`--continuous`. The closed form for continuous monitoring is always printed as a
+reference. `--steps`, `--paths` and `--seed` control the simulation.
+
 ## surface
 
 ```

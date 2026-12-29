@@ -355,3 +355,20 @@ def test_barrier_continuous_flag_changes_the_price(capsys) -> None:
     )
     assert continuous < discrete
     assert continuous == expected.price
+
+
+def test_lookback_command(capsys) -> None:
+    import json
+
+    from options_pricer import lookback_closed_form
+
+    base = "lookback --spot 100 --rate 0.05 --expiry 1 --steps 10 --paths 20000 --continuous"
+    for extra, strike in ([], None), (["--strike", "110"], 110.0):
+        assert main([*base.split(), *extra, "--json"]) == 0
+        payload = json.loads(capsys.readouterr().out)
+        assert payload["strike"] == strike
+        assert payload["closed_form"] == lookback_closed_form("call", 100, strike, 0.05, 0.2, 1.0)
+        assert abs(payload["price"] - payload["closed_form"]) < 4.0 * payload["standard_error"]
+
+    assert main(base.split()) == 0
+    assert "floating" in capsys.readouterr().out

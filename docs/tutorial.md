@@ -65,11 +65,13 @@ The forward comes from put-call parity, not from an assumed rate.
 options-pricer american --spot 100 --strike 100 --rate 0.05 --vol 0.2 --expiry 1 --type put
 options-pricer asian --spot 100 --strike 100 --rate 0.05 --vol 0.2 --expiry 1
 options-pricer barrier --spot 100 --strike 100 --rate 0.05 --vol 0.2 --expiry 1 --barrier 120
+options-pricer lookback --spot 100 --rate 0.05 --vol 0.2 --expiry 1 --continuous
 ```
 
 The American put carries an early exercise premium. The Asian is cheaper than the
 European because averaging removes variance. The barrier is monitored at the
-simulation steps, not continuously.
+simulation steps unless `--continuous` is given. The lookback has a floating strike
+when `--strike` is missing, and its closed form is printed next to the simulation.
 
 ## 7. Machine-readable output
 

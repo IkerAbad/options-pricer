@@ -15,6 +15,7 @@ from .black_scholes import (
     vegas,
 )
 from .implied_vol import implied_volatility
+from .lookback import lookback_closed_form, lookback_price
 from .monte_carlo import MonteCarloResult, price_european
 from .path_dependent import (
     PathGreeks,
@@ -54,6 +55,8 @@ __all__ = [
     "deltas",
     "greeks",
     "implied_volatility",
+    "lookback_closed_form",
+    "lookback_price",
     "price",
     "price_european",
     "prices",

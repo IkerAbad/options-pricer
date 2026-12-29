@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Lookback options with fixed or floating strike: Monte Carlo with discrete
+  monitoring or exact Brownian bridge extremes, closed forms for continuous
+  monitoring and a `lookback` command.
 - `barrier --continuous` now applies to the price. It was ignored unless
   `--greeks` was also given.
 - The standard error with antithetic sampling is computed from the pair averages.
@@ -10,6 +13,7 @@
   sampling now needs at least four paths.
 - `call_price` and `put_price` are exported from the package. The library example
   in the README failed with an ImportError without them.
+- 226 tests.
 
 ## 1.1.0
 

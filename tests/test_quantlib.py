@@ -12,6 +12,7 @@ ql = pytest.importorskip("QuantLib")
 
 from options_pricer.american import binomial  # noqa: E402
 from options_pricer.black_scholes import call_price, put_price  # noqa: E402
+from options_pricer.lookback import lookback_closed_form  # noqa: E402
 
 SPOT = 100.0
 STRIKE = 100.0
@@ -100,4 +101,25 @@ def test_american_call_with_dividends_matches_quantlib() -> None:
             dividend_yield=dividend,
         ).american,
         abs=0.03,
+    )
+
+
+@pytest.mark.parametrize("option_type", ["call", "put"])
+@pytest.mark.parametrize("strike", [None, 90.0, 100.0, 115.0])
+def test_lookback_closed_form_matches_quantlib(option_type, strike) -> None:
+    process = build_process()
+    side = ql.Option.Call if option_type == "call" else ql.Option.Put
+    exercise = ql.EuropeanExercise(maturity())
+
+    if strike is None:
+        option = ql.ContinuousFloatingLookbackOption(SPOT, ql.FloatingTypePayoff(side), exercise)
+        option.setPricingEngine(ql.AnalyticContinuousFloatingLookbackEngine(process))
+    else:
+        option = ql.ContinuousFixedLookbackOption(
+            SPOT, ql.PlainVanillaPayoff(side, strike), exercise
+        )
+        option.setPricingEngine(ql.AnalyticContinuousFixedLookbackEngine(process))
+
+    assert option.NPV() == pytest.approx(
+        lookback_closed_form(option_type, SPOT, strike, RATE, VOL, EXPIRY), abs=1e-6
     )

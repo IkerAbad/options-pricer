@@ -11,6 +11,7 @@ from . import black76
 from .american import binomial
 from .black_scholes import greeks, price
 from .implied_vol import implied_volatility
+from .lookback import lookback_closed_form, lookback_price
 from .monte_carlo import price_european
 from .path_dependent import asian_price, barrier_greeks, barrier_price
 from .real_data import build_slice, load_chain
@@ -28,9 +29,9 @@ from .surface import (
 )
 
 
-def _common(parser: argparse.ArgumentParser) -> None:
+def _common(parser: argparse.ArgumentParser, strike_required: bool = True) -> None:
     parser.add_argument("--spot", type=float, required=True)
-    parser.add_argument("--strike", type=float, required=True)
+    parser.add_argument("--strike", type=float, required=strike_required)
     parser.add_argument("--rate", type=float, default=0.0)
     parser.add_argument("--vol", type=float, default=0.2)
     parser.add_argument("--expiry", type=float, required=True)
@@ -91,6 +92,13 @@ def main(argv: list[str] | None = None) -> int:
     barrier_parser.add_argument("--seed", type=int, default=42)
     barrier_parser.add_argument("--greeks", action="store_true")
     barrier_parser.add_argument("--continuous", action="store_true")
+
+    lookback_parser = sub.add_parser("lookback", help="lookback option, floating without --strike")
+    _common(lookback_parser, strike_required=False)
+    lookback_parser.add_argument("--steps", type=int, default=100)
+    lookback_parser.add_argument("--paths", type=int, default=100_000)
+    lookback_parser.add_argument("--seed", type=int, default=42)
+    lookback_parser.add_argument("--continuous", action="store_true")
 
     surface_parser = sub.add_parser("surface", help="calibrate a synthetic SVI smile")
     surface_parser.add_argument("--spot", type=float, default=100.0)
@@ -269,6 +277,32 @@ def main(argv: list[str] | None = None) -> int:
         print(f"stderr {barrier_result.standard_error:.6f}")
         print(f"95% ci [{barrier_result.ci_low:.6f}, {barrier_result.ci_high:.6f}]")
         print(f"kind   {args.kind} at {args.barrier}")
+        return 0
+
+    if args.command == "lookback":
+        lookback_result = lookback_price(
+            args.type,
+            args.spot,
+            args.strike,
+            args.rate,
+            args.vol,
+            args.expiry,
+            steps=args.steps,
+            paths=args.paths,
+            seed=args.seed,
+            continuous=args.continuous,
+        )
+        closed_form = lookback_closed_form(
+            args.type, args.spot, args.strike, args.rate, args.vol, args.expiry
+        )
+        if args.json:
+            _emit({"strike": args.strike, "closed_form": closed_form, **asdict(lookback_result)})
+            return 0
+        print(f"price  {lookback_result.price:.6f}")
+        print(f"stderr {lookback_result.standard_error:.6f}")
+        print(f"95% ci [{lookback_result.ci_low:.6f}, {lookback_result.ci_high:.6f}]")
+        print(f"closed form, continuous monitoring  {closed_form:.6f}")
+        print(f"strike {'floating' if args.strike is None else args.strike}")
         return 0
 
     if args.command == "ssvi":

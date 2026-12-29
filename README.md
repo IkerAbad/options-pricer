@@ -9,7 +9,7 @@ API reference: **https://ikerabad.github.io/options-pricer/**
 European, American and path-dependent option pricing in Python: closed-form
 Black-Scholes, Monte Carlo with antithetic variates, implied volatility by root
 finding, SVI calibration across a term structure, a binomial tree for early
-exercise and path simulation for Asians and barriers. Every number in this
+exercise and path simulation for Asians, barriers and lookbacks. Every number in this
 README comes from a command you can run.
 
 ![Monte Carlo convergence](docs/monte_carlo_convergence.png)
@@ -250,9 +250,28 @@ Barriers are monitored at the simulation steps, not continuously. That
 overprices knock-outs slightly, because a path can cross and come back between
 two steps. The code does not pretend otherwise.
 
+### Lookbacks
+
+A lookback pays on the maximum or the minimum of the path. A fixed strike
+compares that extreme with the strike; a floating one compares it with the
+terminal price. Same reference case, 200,000 paths and 100 steps:
+
+| Option | Discrete | Continuous, simulated | Standard error | Closed form |
+| --- | --- | --- | --- | --- |
+| Floating call | 16.262511 | 17.196319 | 0.032625 | 17.216802 |
+| Floating put | 13.038804 | 14.317413 | 0.022063 | 14.290568 |
+| Fixed call, strike 100 | 17.896990 | 19.175598 | 0.034512 | 19.167625 |
+| Fixed put, strike 100 | 11.404326 | 12.338134 | 0.019906 | 12.339745 |
+
+The standard error is the one of the continuous column. Looking only at the 100
+steps misses part of the extreme and undervalues these options by 6 to 9 %.
+The continuous estimator draws the extreme between steps from the exact Brownian
+bridge law, so it has no monitoring bias even with a single step. The four
+simulated prices are within 1.3 standard errors of the closed form.
+
 ### Greeks
 
-Delta, gamma and vega for both families come from two independent estimators.
+Delta, gamma and vega for Asians and barriers families come from two independent estimators.
 Finite differences with common random numbers reprice with the same seed, so the
 Monte Carlo noise cancels. The likelihood ratio keeps the payoff fixed and
 differentiates the density instead.
@@ -327,6 +346,8 @@ formal about the space between them.
 - Asian and barrier options by Monte Carlo over simulated paths, with optional
   antithetic sampling and a Brownian bridge approximation for continuous
   monitoring.
+- Fixed and floating lookbacks by Monte Carlo, discrete or with exact Brownian
+  bridge extremes, plus the closed forms for continuous monitoring.
 - Path-dependent Greeks by finite differences with common paths and by
   likelihood ratio, compared against each other.
 - Barrier delta, vega and theta by bump and reprice with common random numbers.
@@ -365,6 +386,7 @@ python -m options_pricer iv --spot 100 --strike 100 --rate 0.05 --expiry 1 --pri
 python -m options_pricer american --spot 100 --strike 100 --rate 0.05 --vol 0.2 --expiry 1 --type put
 python -m options_pricer asian --spot 100 --strike 100 --rate 0.05 --vol 0.2 --expiry 1 --type call
 python -m options_pricer barrier --spot 100 --strike 100 --rate 0.05 --vol 0.2 --expiry 1 --barrier 120 --kind up-and-out
+python -m options_pricer lookback --spot 100 --rate 0.05 --vol 0.2 --expiry 1 --type call --continuous
 python -m options_pricer surface
 python -m options_pricer surface --all
 python -m options_pricer price --spot 100 --strike 100 --rate 0.05 --vol 0.2 --expiry 1 --json
@@ -413,7 +435,7 @@ rows = calibrate_surface(100, 0.03, expiries, [90, 95, 100, 105, 110], quotes)
 
 ## Validation
 
-142 tests cover:
+226 tests cover:
 
 - Reference prices 10.4506 and 5.5735 with tolerance 1e-3.
 - Put-call parity to 1e-10.
@@ -441,6 +463,9 @@ rows = calibrate_surface(100, 0.03, expiries, [90, 95, 100, 105, 110], quotes)
 - Asian and barrier prices: a one-step Asian matching the European price, an
   Asian below the European, a far barrier matching the European, knock-in plus
   knock-out adding up to the European, and reproducibility from a seed.
+- Lookback closed forms matching a numerical integration of the law of the extreme
+  and QuantLib, staying continuous at a zero rate, and matched by the simulation
+  with 1 and 25 steps.
 - Property tests with Hypothesis: put-call parity, monotonicity in spot and
   strike, and Greek bounds over random valid inputs.
 - Vectorised prices matching the scalar version element by element.
@@ -470,7 +495,7 @@ mypy src/options_pricer
 pytest --cov=options_pricer --cov-report=term-missing
 ```
 
-Coverage is 95 % with branches included. CI runs lint, format, types,
+Coverage is 94 % with branches included. CI runs lint, format, types,
 tests and coverage on Ubuntu and Windows with Python 3.12, 3.13 and 3.14.
 
 ## Limitations
@@ -479,8 +504,10 @@ tests and coverage on Ubuntu and Windows with Python 3.12, 3.13 and 3.14.
   tree costs O(steps^2) and carries a discretisation error of about 0.002 at
   1,000 steps in the reference case. The premium is the difference between two trees, so that error
   partially cancels.
-- Exotic payoffs beyond Asians and barriers: no lookbacks, no cliquets, no
-  Bermudan schedules.
+- Exotic payoffs beyond Asians, barriers and lookbacks: no cliquets, no Bermudan
+  schedules.
+- The lookback closed forms price a new contract without dividends. They do not
+  take an extreme already observed, and there are no lookback Greeks.
 - Barrier monitoring is discrete at the simulation steps by default. The
   `--continuous` flag applies a Brownian bridge crossing probability between
   steps.
@@ -508,8 +535,8 @@ para el ejercicio anticipado.
 
 Caso de referencia, con spot y strike 100, tipo 5 %, volatilidad 20 % y un año:
 la call europea vale 10,450584. Con un millón de trayectorias, Monte Carlo da
-10,456536 con un error estándar de 0,014737 y un intervalo al 95 % de 10,427652
-a 10,485419.
+10,456536 con un error estándar de 0,010416 y un intervalo al 95 % de 10,436120
+a 10,476951.
 
 En el árbol binomial con 1.000 pasos, la put americana vale 6,089595 frente a
 5,571527 de la europea, con una prima de 0,518069. La call sin dividendos no
@@ -547,6 +574,11 @@ vale 1,424428, con barrera en 150 vale 7,854730 y con barrera en 200 se acerca a
 la europea, 10,363996. La barrera se vigila en los pasos de simulación, no de
 forma continua, y eso sobrevalora ligeramente las knock-out. Está escrito.
 
+Las lookback pagan según el máximo o el mínimo de la trayectoria, con strike fijo
+o flotante. Con vigilancia continua, la call flotante simulada vale 17,196319 y la
+fórmula cerrada da 17,216802. Vigilar solo los 100 pasos infravalora estas
+opciones entre un 6 y un 9 %.
+
 Las griegas de la barrera en 200 salen de recalcular el precio con perturbaciones
 y números aleatorios comunes: delta 0,623412, vega 33,576223 y theta -5,987842.
 No se publica gamma porque la segunda diferencia queda al nivel del ruido de
@@ -562,13 +594,13 @@ likelihood ratio baja ese error al 2,2 %, a cambio de más tiempo y de una vega
 con más varianza. La tabla completa y la derivación están en el README y en
 `docs/math.md`.
 
-Los 142 tests cubren los precios de referencia, la paridad put-call, las griegas
+Los 226 tests cubren los precios de referencia, la paridad put-call, las griegas
 de primer y segundo orden, la convergencia del error como 1/√N, la recuperación
 de la volatilidad implícita, la calibración de una sonrisa, la estabilidad de la
 estructura temporal, las propiedades del ejercicio anticipado, la calibración del
 snapshot real, los diagnósticos de mariposa y calendario, y las relaciones entre
 asiáticas, barreras y europeas. Vanna, volga y charm se comprueban contra
-diferencias finitas centrales de delta y vega. La cobertura es del 95 %
+diferencias finitas centrales de delta y vega. La cobertura es del 94 %
 con ramas incluidas, y el CI ejecuta ruff, mypy, los tests y la cobertura en
 Ubuntu y Windows con Python 3.12, 3.13 y 3.14.
 

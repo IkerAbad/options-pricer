@@ -122,6 +122,48 @@ The default calibration penalises violations softly. `hard_calendar=True` impose
 the inequality with SLSQP, one constraint per grid point, at the cost of a slower
 fit and a higher RMSE.
 
+## Lookback options
+
+Let `M` and `m` be the maximum and the minimum of the path, spot at inception
+included.
+
+```
+fixed strike:     call max(M - K, 0)    put max(K - m, 0)
+floating strike:  call S_T - m          put M - S_T
+```
+
+**Closed form.** Under continuous monitoring and without dividends, with
+`λ = 2r / σ²`, `d1` and `d2` as in Black-Scholes and `K >= S`, the fixed call of
+Conze and Viswanathan is
+
+```
+C = S N(d1) - K e^(-rT) N(d2)
+    + (S / λ) [ N(d1) - e^(-rT) (S/K)^(-λ) N(d1 - λ σ √T) ]
+```
+
+For `K < S` the difference `e^(-rT) (S - K)` is locked in and added to the price at
+`K = S`. The put is the mirror image. As `r → 0` the last term becomes
+`S [ (ln(S/K) + σ²T/2) N(d1) + σ √T n(d1) ]`.
+
+Floating strikes need only the expected extreme, which the fixed price at `K = S`
+already contains:
+
+```
+floating call = S (1 - e^(-rT)) + fixed put at K = S
+floating put  = fixed call at K = S - S (1 - e^(-rT))
+```
+
+**Simulation.** Between two simulated log prices `a` and `b`, `dt` apart, the path
+is a Brownian bridge. Its maximum has an invertible distribution, so with `U`
+uniform on (0, 1]
+
+```
+max = ( a + b + sqrt((b - a)² - 2 σ² dt ln U) ) / 2
+```
+
+is an exact draw. The minimum follows by changing signs. The simulated price is
+therefore unbiased for continuous monitoring with any number of steps.
+
 ## Path-dependent Greeks
 
 Two independent estimators for delta, gamma and vega of an Asian or barrier
