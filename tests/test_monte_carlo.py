@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import math
 
+import numpy as np
 import pytest
 
 from options_pricer.black_scholes import call_price
@@ -43,6 +44,27 @@ def test_antithetic_sampling_uses_an_even_number_of_paths() -> None:
     assert result.antithetic is True
 
 
+@pytest.mark.parametrize("antithetic", [False, True])
+def test_standard_error_matches_the_dispersion_across_seeds(antithetic: bool) -> None:
+    results = [
+        price_european(
+            "call",
+            SPOT,
+            STRIKE,
+            RATE,
+            VOL,
+            EXPIRY,
+            paths=2_000,
+            seed=seed,
+            antithetic=antithetic,
+        )
+        for seed in range(2_000)
+    ]
+    dispersion = np.std([result.price for result in results], ddof=1)
+    reported = np.mean([result.standard_error for result in results])
+    assert reported == pytest.approx(dispersion, rel=0.08)
+
+
 def test_error_shrinks_with_the_square_root_of_paths() -> None:
     small = price_european("call", SPOT, STRIKE, RATE, VOL, EXPIRY, paths=10_000, seed=9)
     large = price_european("call", SPOT, STRIKE, RATE, VOL, EXPIRY, paths=1_000_000, seed=9)
@@ -52,6 +74,8 @@ def test_error_shrinks_with_the_square_root_of_paths() -> None:
 def test_invalid_inputs() -> None:
     with pytest.raises(ValueError):
         price_european("call", SPOT, STRIKE, RATE, VOL, EXPIRY, paths=1)
+    with pytest.raises(ValueError):
+        price_european("call", SPOT, STRIKE, RATE, VOL, EXPIRY, paths=3, antithetic=True)
     with pytest.raises(ValueError):
         price_european("call", 0.0, STRIKE, RATE, VOL, EXPIRY)
     with pytest.raises(ValueError):

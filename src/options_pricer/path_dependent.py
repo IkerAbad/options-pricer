@@ -14,6 +14,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from .black_scholes import OptionType
+from .monte_carlo import standard_error
 
 BarrierKind = str
 
@@ -57,6 +58,8 @@ def simulate_paths(
         raise ValueError("spot, volatility and expiry must be positive")
     if steps < 1 or paths < 2:
         raise ValueError("steps must be at least 1 and paths at least 2")
+    if antithetic and paths < 4:
+        raise ValueError("antithetic sampling needs at least 4 paths")
 
     dt = expiry / steps
     rng = np.random.default_rng(seed)
@@ -75,11 +78,11 @@ def simulate_paths(
 
 
 def _summarise(
-    payoff: np.ndarray, rate: float, expiry: float, paths: int, steps: int
+    payoff: np.ndarray, rate: float, expiry: float, steps: int, antithetic: bool
 ) -> PathResult:
     discounted = math.exp(-rate * expiry) * payoff
     estimate = float(discounted.mean())
-    error = float(discounted.std(ddof=1) / math.sqrt(discounted.size))
+    error = standard_error(discounted, antithetic)
     return PathResult(
         price=estimate,
         standard_error=error,
@@ -114,7 +117,7 @@ def asian_price(
     matrix = simulate_paths(spot, rate, vol, expiry, steps, paths, seed, antithetic)
     average = matrix[:, 1:].mean(axis=1)
     payoff = _intrinsic(option_type, average, strike)
-    return _summarise(payoff, rate, expiry, paths, steps)
+    return _summarise(payoff, rate, expiry, steps, antithetic)
 
 
 def barrier_price(
@@ -177,7 +180,7 @@ def barrier_price(
             weight = np.where(crossed, 1.0, 1.0 - survival)
 
     payoff = weight * terminal_payoff
-    return _summarise(payoff, rate, expiry, paths, steps)
+    return _summarise(payoff, rate, expiry, steps, antithetic)
 
 
 def barrier_greeks(

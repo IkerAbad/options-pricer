@@ -15,6 +15,19 @@ import numpy as np
 from .black_scholes import OptionType
 
 
+def standard_error(samples: np.ndarray, antithetic: bool = False) -> float:
+    """Standard error of the sample mean.
+
+    Antithetic samples are ordered as a first half followed by its mirror images.
+    The two halves are correlated, so the independent observations are the
+    averages of each pair, not the individual samples.
+    """
+    if antithetic:
+        half = samples.size // 2
+        samples = 0.5 * (samples[:half] + samples[half:])
+    return float(samples.std(ddof=1) / math.sqrt(samples.size))
+
+
 @dataclass(frozen=True)
 class MonteCarloResult:
     price: float
@@ -44,6 +57,8 @@ def price_european(
     """
     if paths < 2:
         raise ValueError("paths must be at least 2")
+    if antithetic and paths < 4:
+        raise ValueError("antithetic sampling needs at least 4 paths")
     if spot <= 0.0 or strike <= 0.0:
         raise ValueError("spot and strike must be positive")
     if vol <= 0.0:
@@ -73,7 +88,7 @@ def price_european(
 
     discounted = math.exp(-rate * expiry) * payoff
     estimate = float(discounted.mean())
-    error = float(discounted.std(ddof=1) / math.sqrt(discounted.size))
+    error = standard_error(discounted, antithetic)
 
     return MonteCarloResult(
         price=estimate,

@@ -70,8 +70,11 @@ S_T = S exp((r - q - σ²/2) T + σ √T Z),   Z ~ N(0, 1)
 ```
 
 No Euler discretisation, so there is no bias in the terminal law. Antithetic
-sampling pairs each Z with -Z. The standard error of the discounted payoff is
-s/√n, and the 95 % interval is the estimate ± 1.96 standard errors.
+sampling pairs each Z with -Z. The two payoffs of a pair are correlated, so the
+independent observations are the n/2 pair averages. The standard error is
+s/√m, with s the sample deviation of the m independent observations: the pair
+averages with antithetic sampling, the single payoffs without it. The 95 %
+interval is the estimate ± 1.96 standard errors.
 
 ## Binomial tree
 

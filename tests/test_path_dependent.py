@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import numpy as np
 import pytest
 
 from options_pricer.black_scholes import call_price
@@ -150,7 +151,28 @@ def test_antithetic_reduces_the_standard_error() -> None:
     anti = asian_price(
         "call", SPOT, STRIKE, RATE, VOL, EXPIRY, paths=20_000, seed=5, antithetic=True
     )
-    assert anti.standard_error < plain.standard_error
+    assert anti.standard_error < 0.8 * plain.standard_error
+
+
+def test_antithetic_standard_error_matches_the_dispersion_across_seeds() -> None:
+    results = [
+        asian_price(
+            "call",
+            SPOT,
+            STRIKE,
+            RATE,
+            VOL,
+            EXPIRY,
+            steps=10,
+            paths=1_000,
+            seed=seed,
+            antithetic=True,
+        )
+        for seed in range(2_000)
+    ]
+    dispersion = np.std([result.price for result in results], ddof=1)
+    reported = np.mean([result.standard_error for result in results])
+    assert reported == pytest.approx(dispersion, rel=0.08)
 
 
 def test_antithetic_path_count_is_even() -> None:
@@ -236,6 +258,8 @@ def test_invalid_inputs() -> None:
         simulate_paths(SPOT, RATE, 0.0, EXPIRY)
     with pytest.raises(ValueError):
         simulate_paths(SPOT, RATE, VOL, EXPIRY, steps=0)
+    with pytest.raises(ValueError):
+        simulate_paths(SPOT, RATE, VOL, EXPIRY, paths=3, antithetic=True)
     with pytest.raises(ValueError):
         barrier_price("call", SPOT, STRIKE, RATE, VOL, EXPIRY, barrier=120.0, kind="sideways")
     with pytest.raises(ValueError):

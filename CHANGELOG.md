@@ -4,6 +4,10 @@
 
 - `barrier --continuous` now applies to the price. It was ignored unless
   `--greeks` was also given.
+- The standard error with antithetic sampling is computed from the pair averages.
+  Treating both halves as independent overstated it: 0.014737 against 0.010416
+  in the reference case with one million paths. Prices do not change. Antithetic
+  sampling now needs at least four paths.
 
 ## 1.1.0
 

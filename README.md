@@ -44,8 +44,8 @@ Reference case: spot 100, strike 100, rate 5%, volatility 20%, expiry 1 year.
 | Volga | 9.850059 |
 | Charm | -0.065667 |
 | Monte Carlo, 1,000,000 paths | 10.456536 |
-| Standard error | 0.014737 |
-| 95% interval | [10.427652, 10.485419] |
+| Standard error, antithetic pairs | 0.010416 |
+| 95% interval | [10.436120, 10.476951] |
 
 The analytic price falls inside the Monte Carlo interval. The standard error
 falls with the square root of the number of paths, which is what the first plot
