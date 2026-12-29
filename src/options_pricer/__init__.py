@@ -3,7 +3,17 @@
 __version__ = "1.1.0"
 
 from .american import BinomialResult, binomial
-from .black_scholes import Greeks, OptionType, deltas, greeks, price, prices, vegas
+from .black_scholes import (
+    Greeks,
+    OptionType,
+    call_price,
+    deltas,
+    greeks,
+    price,
+    prices,
+    put_price,
+    vegas,
+)
 from .implied_vol import implied_volatility
 from .monte_carlo import MonteCarloResult, price_european
 from .path_dependent import (
@@ -40,11 +50,13 @@ __all__ = [
     "barrier_price",
     "binomial",
     "calibrate_ssvi",
+    "call_price",
     "deltas",
     "greeks",
     "implied_volatility",
     "price",
     "price_european",
     "prices",
+    "put_price",
     "vegas",
 ]

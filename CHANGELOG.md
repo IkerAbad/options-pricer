@@ -8,6 +8,8 @@
   Treating both halves as independent overstated it: 0.014737 against 0.010416
   in the reference case with one million paths. Prices do not change. Antithetic
   sampling now needs at least four paths.
+- `call_price` and `put_price` are exported from the package. The library example
+  in the README failed with an ImportError without them.
 
 ## 1.1.0
 
