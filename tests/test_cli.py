@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+
 import pytest
 
 from options_pricer.__main__ import main
@@ -372,3 +374,15 @@ def test_lookback_command(capsys) -> None:
 
     assert main(base.split()) == 0
     assert "floating" in capsys.readouterr().out
+
+
+def test_bermudan_command(capsys) -> None:
+    arguments = ["bermudan", "--spot", "100", "--strike", "100", "--rate", "0.05", "--vol", "0.2"]
+    arguments += ["--expiry", "1", "--type", "put", "--steps", "200", "--exercise", "0.25", "0.5"]
+
+    assert main(arguments) == 0
+    assert "bermudan" in capsys.readouterr().out
+
+    assert main([*arguments, "--json"]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["european"] < result["bermudan"] < result["american"]

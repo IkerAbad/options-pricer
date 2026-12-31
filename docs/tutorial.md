@@ -59,16 +59,18 @@ python scripts/real_smile.py
 The table shows the forward, the number of quotes and the RMSE for each expiry.
 The forward comes from put-call parity, not from an assumed rate.
 
-## 6. American and path-dependent options
+## 6. American, Bermudan and path-dependent options
 
 ```
 options-pricer american --spot 100 --strike 100 --rate 0.05 --vol 0.2 --expiry 1 --type put
+options-pricer bermudan --spot 100 --strike 100 --rate 0.05 --vol 0.2 --expiry 1 --type put --exercise 0.25 0.5 0.75
 options-pricer asian --spot 100 --strike 100 --rate 0.05 --vol 0.2 --expiry 1
 options-pricer barrier --spot 100 --strike 100 --rate 0.05 --vol 0.2 --expiry 1 --barrier 120
 options-pricer lookback --spot 100 --rate 0.05 --vol 0.2 --expiry 1 --continuous
 ```
 
-The American put carries an early exercise premium. The Asian is cheaper than the
+The American put carries an early exercise premium. The Bermudan put keeps the part of
+it that its dates allow. The Asian is cheaper than the
 European because averaging removes variance. The barrier is monitored at the
 simulation steps unless `--continuous` is given. The lookback has a floating strike
 when `--strike` is missing, and its closed form is printed next to the simulation.
@@ -81,7 +83,7 @@ Add `--json` to any command:
 options-pricer price --spot 100 --strike 100 --rate 0.05 --vol 0.2 --expiry 1 --json
 ```
 
-The same flag works on `mc`, `iv`, `forward`, `american`, `asian`, `barrier` and
+The same flag works on `mc`, `iv`, `forward`, `american`, `bermudan`, `asian`, `barrier` and
 `surface`. SVI parameters serialise with `to_dict` and `from_dict`.
 
 ## 8. Where to look next

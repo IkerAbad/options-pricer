@@ -8,7 +8,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from . import black76
-from .american import binomial
+from .american import bermudan, binomial
 from .black_scholes import greeks, price
 from .implied_vol import implied_volatility
 from .lookback import lookback_closed_form, lookback_price
@@ -72,6 +72,19 @@ def main(argv: list[str] | None = None) -> int:
     _common(american_parser)
     american_parser.add_argument("--steps", type=int, default=1_000)
     american_parser.add_argument("--dividend", type=float, default=0.0)
+
+    bermudan_parser = sub.add_parser("bermudan", help="Bermudan price by binomial tree")
+    _common(bermudan_parser)
+    bermudan_parser.add_argument(
+        "--exercise",
+        type=float,
+        nargs="+",
+        required=True,
+        metavar="YEARS",
+        help="early exercise times in years, expiry is always included",
+    )
+    bermudan_parser.add_argument("--steps", type=int, default=1_000)
+    bermudan_parser.add_argument("--dividend", type=float, default=0.0)
 
     asian_parser = sub.add_parser("asian", help="arithmetic-average Asian option")
     _common(asian_parser)
@@ -207,6 +220,28 @@ def main(argv: list[str] | None = None) -> int:
         print(f"european  {american_result.european:.6f}")
         print(f"premium   {american_result.premium:.6f}")
         print(f"steps     {american_result.steps}")
+        return 0
+
+    if args.command == "bermudan":
+        bermudan_result = bermudan(
+            args.type,
+            args.spot,
+            args.strike,
+            args.rate,
+            args.vol,
+            args.expiry,
+            args.exercise,
+            steps=args.steps,
+            dividend_yield=args.dividend,
+        )
+        if args.json:
+            _emit(asdict(bermudan_result))
+            return 0
+        print(f"bermudan  {bermudan_result.bermudan:.6f}")
+        print(f"american  {bermudan_result.american:.6f}")
+        print(f"european  {bermudan_result.european:.6f}")
+        print(f"premium   {bermudan_result.premium:.6f}")
+        print(f"steps     {bermudan_result.steps}")
         return 0
 
     if args.command == "asian":

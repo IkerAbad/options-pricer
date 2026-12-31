@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Bermudan options on the binomial tree, with any list of exercise dates, and a
+  `bermudan` command. Checked against a numerical integration, against QuantLib
+  and against the European and American limits.
 - Lookback options with fixed or floating strike: Monte Carlo with discrete
   monitoring or exact Brownian bridge extremes, closed forms for continuous
   monitoring and a `lookback` command.
@@ -13,7 +16,7 @@
   sampling now needs at least four paths.
 - `call_price` and `put_price` are exported from the package. The library example
   in the README failed with an ImportError without them.
-- 226 tests.
+- 267 tests.
 
 ## 1.1.0
 

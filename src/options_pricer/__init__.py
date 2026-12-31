@@ -2,7 +2,7 @@
 
 __version__ = "1.1.0"
 
-from .american import BinomialResult, binomial
+from .american import BermudanResult, BinomialResult, bermudan, binomial
 from .black_scholes import (
     Greeks,
     OptionType,
@@ -34,6 +34,7 @@ from .path_greeks import (
 from .ssvi import SsviParams, calibrate_ssvi
 
 __all__ = [
+    "BermudanResult",
     "BinomialResult",
     "Greeks",
     "MonteCarloResult",
@@ -49,6 +50,7 @@ __all__ = [
     "barrier_greeks_fd",
     "barrier_greeks_lr",
     "barrier_price",
+    "bermudan",
     "binomial",
     "calibrate_ssvi",
     "call_price",

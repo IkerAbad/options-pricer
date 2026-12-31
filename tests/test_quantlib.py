@@ -10,7 +10,7 @@ import pytest
 
 ql = pytest.importorskip("QuantLib")
 
-from options_pricer.american import binomial  # noqa: E402
+from options_pricer.american import bermudan, binomial  # noqa: E402
 from options_pricer.black_scholes import call_price, put_price  # noqa: E402
 from options_pricer.lookback import lookback_closed_form  # noqa: E402
 
@@ -123,3 +123,18 @@ def test_lookback_closed_form_matches_quantlib(option_type, strike) -> None:
     assert option.NPV() == pytest.approx(
         lookback_closed_form(option_type, SPOT, strike, RATE, VOL, EXPIRY), abs=1e-6
     )
+
+
+def test_bermudan_put_matches_quantlib_finite_differences() -> None:
+    process = build_process()
+    today = ql.Settings.instance().evaluationDate
+    days = [73, 146, 219, 292, 365]
+    option = ql.VanillaOption(
+        ql.PlainVanillaPayoff(ql.Option.Put, STRIKE),
+        ql.BermudanExercise([today + day for day in days]),
+    )
+    option.setPricingEngine(ql.FdBlackScholesVanillaEngine(process, 1_000, 1_000))
+
+    times = [day / 365 for day in days]
+    result = bermudan("put", SPOT, STRIKE, RATE, VOL, EXPIRY, times, steps=1_000)
+    assert option.NPV() == pytest.approx(result.bermudan, abs=0.005)

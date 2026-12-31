@@ -46,6 +46,17 @@ options-pricer american --spot 100 --strike 100 --rate 0.05 --vol 0.2 --expiry 1
 Cox-Ross-Rubinstein tree. `--steps` controls the tree, `--dividend` sets a
 continuous yield. American and European prices come from the same tree.
 
+## bermudan
+
+```
+options-pricer bermudan --spot 100 --strike 100 --rate 0.05 --vol 0.2 --expiry 1 --type put --exercise 0.25 0.5 0.75
+```
+
+Bermudan price on the same tree. `--exercise` lists the early exercise times in
+years, and expiry is always included. Each time moves to the nearest tree step. Two
+times on the same step are an error, solved with more `--steps`. The American and
+European prices are printed as bounds.
+
 ## asian
 
 ```

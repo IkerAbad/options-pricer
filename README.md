@@ -107,6 +107,26 @@ discounted and the downside is protected today. The call without dividends has
 no premium, which is the standard no-arbitrage result. Adding a dividend yield
 changes that, and the tree finds the value of the early exercise right.
 
+### Bermudan exercise
+
+A Bermudan option can be exercised on a list of dates and at expiry. The tree takes
+the maximum with the intrinsic value only on those dates. The same put, with evenly
+spaced dates:
+
+| Exercise dates, expiry included | Price | Share of the American premium |
+| --- | --- | --- |
+| 1, the European option | 5.571527 | 0 % |
+| 2 | 5.836592 | 51 % |
+| 4 | 5.955468 | 74 % |
+| 10 | 6.032617 | 89 % |
+| 50 | 6.078056 | 98 % |
+| Every step, the American option | 6.089595 | 100 % |
+
+One date halfway already captures half of the premium. That case has an independent
+reference: the larger of the exercise value and the Black-Scholes price, integrated
+over the lognormal law on that date, gives 5.838710. Over 27 contracts with a single
+early date, calls and puts, the largest difference with the tree is 0.0021.
+
 ## Real market data
 
 `data/binance_btc_options_2026-11-22.csv` is a snapshot of the Binance BTC
@@ -343,6 +363,7 @@ formal about the space between them.
   slice, plus a 3D surface by interpolation in log time.
 - American and European prices on the same binomial tree, with the early
   exercise premium measured directly.
+- Bermudan options on any list of exercise dates, on that same tree.
 - Asian and barrier options by Monte Carlo over simulated paths, with optional
   antithetic sampling and a Brownian bridge approximation for continuous
   monitoring.
@@ -384,6 +405,7 @@ python -m options_pricer price --spot 100 --strike 100 --rate 0.05 --vol 0.2 --e
 python -m options_pricer mc --spot 100 --strike 100 --rate 0.05 --vol 0.2 --expiry 1 --paths 1000000
 python -m options_pricer iv --spot 100 --strike 100 --rate 0.05 --expiry 1 --price 10.45
 python -m options_pricer american --spot 100 --strike 100 --rate 0.05 --vol 0.2 --expiry 1 --type put
+python -m options_pricer bermudan --spot 100 --strike 100 --rate 0.05 --vol 0.2 --expiry 1 --type put --exercise 0.25 0.5 0.75
 python -m options_pricer asian --spot 100 --strike 100 --rate 0.05 --vol 0.2 --expiry 1 --type call
 python -m options_pricer barrier --spot 100 --strike 100 --rate 0.05 --vol 0.2 --expiry 1 --barrier 120 --kind up-and-out
 python -m options_pricer lookback --spot 100 --rate 0.05 --vol 0.2 --expiry 1 --type call --continuous
@@ -435,7 +457,7 @@ rows = calibrate_surface(100, 0.03, expiries, [90, 95, 100, 105, 110], quotes)
 
 ## Validation
 
-226 tests cover:
+267 tests cover:
 
 - Reference prices 10.4506 and 5.5735 with tolerance 1e-3.
 - Put-call parity to 1e-10.
@@ -456,6 +478,9 @@ rows = calibrate_surface(100, 0.03, expiries, [90, 95, 100, 105, 110], quotes)
   dividend yield.
 - Binomial European prices converging to Black-Scholes.
 - Deep in-the-money American puts close to intrinsic value.
+- Bermudan prices with one early date matching a numerical integration, a five-date
+  schedule matching QuantLib finite differences, the exact European and American
+  limits, and the price always between both for random contracts and dates.
 - Loading the versioned real snapshot, calibrating its three slices below three
   vol points and recovering the forward from put-call parity.
 - Butterfly positivity on a regular slice, detection of a pathological one, and
@@ -504,8 +529,9 @@ tests and coverage on Ubuntu and Windows with Python 3.12, 3.13 and 3.14.
   tree costs O(steps^2) and carries a discretisation error of about 0.002 at
   1,000 steps in the reference case. The premium is the difference between two trees, so that error
   partially cancels.
-- Exotic payoffs beyond Asians, barriers and lookbacks: no cliquets, no Bermudan
-  schedules.
+- Exotic payoffs beyond Asians, barriers and lookbacks: no cliquets.
+- Bermudan dates move to the nearest tree step, so a date off the grid is displaced
+  by up to half a step.
 - The lookback closed forms price a new contract without dividends. They do not
   take an extreme already observed, and there are no lookback Greeks.
 - Barrier monitoring is discrete at the simulation steps by default. The
@@ -542,6 +568,11 @@ En el árbol binomial con 1.000 pasos, la put americana vale 6,089595 frente a
 5,571527 de la europea, con una prima de 0,518069. La call sin dividendos no
 tiene prima, que es el resultado estándar de no arbitraje. Con un rendimiento por
 dividendo del 8 %, la prima de la call sube a 0,400076.
+
+Las bermudas solo se pueden ejercer en unas fechas dadas. Con una fecha a mitad de
+plazo, además del vencimiento, la misma put vale 5,836592 y recoge el 51 % de la prima
+americana; con 50 fechas, el 98 %. El caso de una sola fecha se comprueba integrando
+numéricamente el valor en esa fecha, que da 5,838710.
 
 La calibración SVI se hace por vencimientos encadenados, de corto a largo, con
 una regularización suave hacia la slice anterior. Con cuatro vencimientos entre
@@ -594,7 +625,7 @@ likelihood ratio baja ese error al 2,2 %, a cambio de más tiempo y de una vega
 con más varianza. La tabla completa y la derivación están en el README y en
 `docs/math.md`.
 
-Los 226 tests cubren los precios de referencia, la paridad put-call, las griegas
+Los 267 tests cubren los precios de referencia, la paridad put-call, las griegas
 de primer y segundo orden, la convergencia del error como 1/√N, la recuperación
 de la volatilidad implícita, la calibración de una sonrisa, la estabilidad de la
 estructura temporal, las propiedades del ejercicio anticipado, la calibración del

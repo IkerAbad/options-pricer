@@ -89,6 +89,17 @@ For a European option the maximum with the intrinsic value is removed. American
 and European prices are computed on the same tree so the early exercise premium
 carries no discretisation noise between the two.
 
+A Bermudan option takes the maximum only at the steps nearest to its exercise dates.
+With a single early date t the price has an independent form, used in the tests:
+
+```
+B = e^(-r t) E[max(intrinsic(S_t), BS(S_t, T - t))]
+```
+
+BS is the Black-Scholes price of the remaining life. The expectation is an integral
+over the lognormal law of S_t, split at the spot where both values are equal. On the
+same tree European <= Bermudan <= American holds node by node.
+
 ## SVI
 
 The raw SVI parametrisation of total implied variance w = σ² T:
