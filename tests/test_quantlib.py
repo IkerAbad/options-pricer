@@ -138,3 +138,36 @@ def test_bermudan_put_matches_quantlib_finite_differences() -> None:
     times = [day / 365 for day in days]
     result = bermudan("put", SPOT, STRIKE, RATE, VOL, EXPIRY, times, steps=1_000)
     assert option.NPV() == pytest.approx(result.bermudan, abs=0.005)
+
+
+@pytest.mark.parametrize("option_type", ["call", "put"])
+@pytest.mark.parametrize("american", [False, True])
+def test_quarterly_cash_dividends_match_quantlib(option_type, american) -> None:
+    process = build_process()
+    today = ql.Settings.instance().evaluationDate
+    days = [45, 136, 227, 318]
+    exercise = (
+        ql.AmericanExercise(today, maturity()) if american else ql.EuropeanExercise(maturity())
+    )
+    kind = ql.Option.Call if option_type == "call" else ql.Option.Put
+    option = ql.VanillaOption(ql.PlainVanillaPayoff(kind, STRIKE), exercise)
+    option.setPricingEngine(
+        ql.FdBlackScholesVanillaEngine(
+            process,
+            ql.DividendVector([today + day for day in days], [1.5] * 4),
+            1_000,
+            1_000,
+            0,
+            ql.FdmSchemeDesc.Douglas(),
+            False,
+            -ql.nullDouble(),
+            ql.FdBlackScholesVanillaEngine.Spot,
+        )
+    )
+
+    dividends = [(day / 365, 1.5) for day in days]
+    result = binomial(
+        option_type, SPOT, STRIKE, RATE, VOL, EXPIRY, steps=1_000, dividends=dividends
+    )
+    value = result.american if american else result.european
+    assert option.NPV() == pytest.approx(value, abs=0.015)

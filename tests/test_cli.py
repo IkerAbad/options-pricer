@@ -386,3 +386,20 @@ def test_bermudan_command(capsys) -> None:
     assert main([*arguments, "--json"]) == 0
     result = json.loads(capsys.readouterr().out)
     assert result["european"] < result["bermudan"] < result["american"]
+
+
+def test_cash_dividends_on_the_command_line(capsys) -> None:
+    market = ["--spot", "100", "--strike", "100", "--rate", "0.05", "--vol", "0.2", "--expiry", "1"]
+    market += ["--steps", "200", "--json"]
+    cash = ["--cash-dividend", "0.25", "3", "--cash-dividend", "0.75", "3"]
+
+    def run(*arguments: str) -> dict[str, float]:
+        assert main([*arguments]) == 0
+        return json.loads(capsys.readouterr().out)
+
+    plain = run("american", *market)
+    american = run("american", *market, *cash)
+    bermudan = run("bermudan", *market, *cash, "--exercise", "0.25")
+    assert american["european"] < plain["european"]
+    assert american["premium"] > 0.0
+    assert american["european"] < bermudan["bermudan"] < american["american"]

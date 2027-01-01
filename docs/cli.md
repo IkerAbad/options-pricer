@@ -46,6 +46,15 @@ options-pricer american --spot 100 --strike 100 --rate 0.05 --vol 0.2 --expiry 1
 Cox-Ross-Rubinstein tree. `--steps` controls the tree, `--dividend` sets a
 continuous yield. American and European prices come from the same tree.
 
+`--cash-dividend YEARS AMOUNT` adds a discrete dividend and can be repeated, here and in
+`bermudan`:
+
+```
+options-pricer american --spot 100 --strike 100 --rate 0.05 --vol 0.2 --expiry 1 --type call --cash-dividend 0.25 2 --cash-dividend 0.75 2
+```
+
+Each date moves to the nearest tree step. The amounts must add up to less than the spot.
+
 ## bermudan
 
 ```

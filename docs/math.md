@@ -100,6 +100,26 @@ BS is the Black-Scholes price of the remaining life. The expectation is an integ
 over the lognormal law of S_t, split at the spot where both values are equal. On the
 same tree European <= Bermudan <= American holds node by node.
 
+A cash dividend D at time t lowers the spot from S to max(S - D, 0), and the value is
+continuous across the payment:
+
+```
+V(S, t-) = V(max(S - D, 0), t+)
+```
+
+The lowered spot falls between nodes, so V is interpolated linearly, which keeps put-call
+parity and the order between the three prices. An American holder can exercise on either
+side of the payment. Extra nodes below the tree, six standard deviations past the sum
+of the dividends, keep an early dividend on the lattice. With one dividend the European
+price has an independent form:
+
+```
+E = e^(-r t) E[BS(S_t - D, T - t)]
+```
+
+With r > 0 and no yield, replacing BS by max(S_t - K, BS) gives the American call, since
+it is only exercised just before the payment.
+
 ## SVI
 
 The raw SVI parametrisation of total implied variance w = σ² T:

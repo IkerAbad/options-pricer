@@ -43,6 +43,18 @@ def _emit(payload: object) -> None:
     print(json.dumps(payload, indent=2))
 
 
+def _cash_dividends(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--cash-dividend",
+        type=float,
+        nargs=2,
+        action="append",
+        default=[],
+        metavar=("YEARS", "AMOUNT"),
+        help="time and cash amount of a dividend, can be repeated",
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="options-pricer")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -72,6 +84,7 @@ def main(argv: list[str] | None = None) -> int:
     _common(american_parser)
     american_parser.add_argument("--steps", type=int, default=1_000)
     american_parser.add_argument("--dividend", type=float, default=0.0)
+    _cash_dividends(american_parser)
 
     bermudan_parser = sub.add_parser("bermudan", help="Bermudan price by binomial tree")
     _common(bermudan_parser)
@@ -85,6 +98,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     bermudan_parser.add_argument("--steps", type=int, default=1_000)
     bermudan_parser.add_argument("--dividend", type=float, default=0.0)
+    _cash_dividends(bermudan_parser)
 
     asian_parser = sub.add_parser("asian", help="arithmetic-average Asian option")
     _common(asian_parser)
@@ -212,6 +226,7 @@ def main(argv: list[str] | None = None) -> int:
             args.expiry,
             steps=args.steps,
             dividend_yield=args.dividend,
+            dividends=args.cash_dividend,
         )
         if args.json:
             _emit(asdict(american_result))
@@ -233,6 +248,7 @@ def main(argv: list[str] | None = None) -> int:
             args.exercise,
             steps=args.steps,
             dividend_yield=args.dividend,
+            dividends=args.cash_dividend,
         )
         if args.json:
             _emit(asdict(bermudan_result))

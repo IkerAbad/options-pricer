@@ -127,6 +127,26 @@ reference: the larger of the exercise value and the Black-Scholes price, integra
 over the lognormal law on that date, gives 5.838710. Over 27 contracts with a single
 early date, calls and puts, the largest difference with the tree is 0.0021.
 
+### Cash dividends
+
+A stock pays fixed amounts on known dates, not a continuous yield. The tree lowers the
+spot by the cash amount on each date. The reference case with one dividend halfway:
+
+| Option | Dividend | American | European | European, integral | Premium |
+| --- | --- | --- | --- | --- | --- |
+| Call | 2 | 9.322570 | 9.322570 | 9.321312 | 0.000000 |
+| Call | 5 | 8.143922 | 7.774381 | 7.774040 | 0.369541 |
+| Put | 2 | 6.926069 | 6.396133 | 6.394874 | 0.529937 |
+| Put | 5 | 8.443082 | 7.773873 | 7.773532 | 0.669209 |
+
+The call is only worth exercising just before the dividend, and only if the dividend is
+larger than the interest earned by paying the strike later,
+`K * (1 - exp(-r * tau)) = 2.47` here. That is why the dividend of 2 adds no premium.
+
+The integral takes the Black-Scholes price at the lower spot over the lognormal law on
+the dividend date. Over 36 combinations of date, amount and strike, the largest
+difference is 0.0050, for European calls and puts and for American calls.
+
 ## Real market data
 
 `data/binance_btc_options_2026-11-22.csv` is a snapshot of the Binance BTC
@@ -364,6 +384,7 @@ formal about the space between them.
 - American and European prices on the same binomial tree, with the early
   exercise premium measured directly.
 - Bermudan options on any list of exercise dates, on that same tree.
+- Discrete cash dividends for American, Bermudan and European options on the tree.
 - Asian and barrier options by Monte Carlo over simulated paths, with optional
   antithetic sampling and a Brownian bridge approximation for continuous
   monitoring.
@@ -406,6 +427,7 @@ python -m options_pricer mc --spot 100 --strike 100 --rate 0.05 --vol 0.2 --expi
 python -m options_pricer iv --spot 100 --strike 100 --rate 0.05 --expiry 1 --price 10.45
 python -m options_pricer american --spot 100 --strike 100 --rate 0.05 --vol 0.2 --expiry 1 --type put
 python -m options_pricer bermudan --spot 100 --strike 100 --rate 0.05 --vol 0.2 --expiry 1 --type put --exercise 0.25 0.5 0.75
+python -m options_pricer american --spot 100 --strike 100 --rate 0.05 --vol 0.2 --expiry 1 --type call --cash-dividend 0.5 5
 python -m options_pricer asian --spot 100 --strike 100 --rate 0.05 --vol 0.2 --expiry 1 --type call
 python -m options_pricer barrier --spot 100 --strike 100 --rate 0.05 --vol 0.2 --expiry 1 --barrier 120 --kind up-and-out
 python -m options_pricer lookback --spot 100 --rate 0.05 --vol 0.2 --expiry 1 --type call --continuous
@@ -450,14 +472,14 @@ rows = calibrate_surface(100, 0.03, expiries, [90, 95, 100, 105, 110], quotes)
 - Vega is the derivative with respect to volatility in units (0.20, not 20).
 - Theta is the derivative with respect to time, per year.
 - The closed form and the binomial tree both take a continuous dividend yield,
-  zero by default. Discrete dividends are not supported.
+  zero by default. The tree also takes cash dividends as (years, amount) pairs.
 - The SVI form is the raw parametrisation,
   `w(k) = a + b * (rho * (k - m) + sqrt((k - m)^2 + sigma^2))`, with
   `k = ln(K / F)` and `w = vol^2 * T`.
 
 ## Validation
 
-267 tests cover:
+310 tests cover:
 
 - Reference prices 10.4506 and 5.5735 with tolerance 1e-3.
 - Put-call parity to 1e-10.
@@ -481,6 +503,9 @@ rows = calibrate_surface(100, 0.03, expiries, [90, 95, 100, 105, 110], quotes)
 - Bermudan prices with one early date matching a numerical integration, a five-date
   schedule matching QuantLib finite differences, the exact European and American
   limits, and the price always between both for random contracts and dates.
+- Cash dividends matching a numerical integration with one dividend and QuantLib finite
+  differences with four, put-call parity on the tree, and no early exercise of a call
+  when the dividend is below the interest on the strike.
 - Loading the versioned real snapshot, calibrating its three slices below three
   vol points and recovering the forward from put-call parity.
 - Butterfly positivity on a regular slice, detection of a pathological one, and
@@ -532,6 +557,11 @@ tests and coverage on Ubuntu and Windows with Python 3.12, 3.13 and 3.14.
 - Exotic payoffs beyond Asians, barriers and lookbacks: no cliquets.
 - Bermudan dates move to the nearest tree step, so a date off the grid is displaced
   by up to half a step.
+- Cash dividends also move to the nearest step, and their amounts are fixed: they do not
+  depend on the spot. The volatility is that of the spot, not of the spot minus the
+  present value of the dividends, so prices differ from models with that convention.
+  The linear interpolation adds error with every dividend: with four, the difference
+  with QuantLib is up to 0.009 at 1,000 steps and 0.003 at 4,000.
 - The lookback closed forms price a new contract without dividends. They do not
   take an extreme already observed, and there are no lookback Greeks.
 - Barrier monitoring is discrete at the simulation steps by default. The
@@ -573,6 +603,11 @@ Las bermudas solo se pueden ejercer en unas fechas dadas. Con una fecha a mitad 
 plazo, además del vencimiento, la misma put vale 5,836592 y recoge el 51 % de la prima
 americana; con 50 fechas, el 98 %. El caso de una sola fecha se comprueba integrando
 numéricamente el valor en esa fecha, que da 5,838710.
+
+El árbol admite también dividendos en efectivo con fecha e importe. Con un dividendo de 5
+a mitad de plazo, la call americana vale 8,143922 y la europea 7,774381: compensa ejercer
+justo antes del pago. Con un dividendo de 2 la prima es cero, porque no llega a los 2,47
+de intereses que se ganan pagando el strike más tarde.
 
 La calibración SVI se hace por vencimientos encadenados, de corto a largo, con
 una regularización suave hacia la slice anterior. Con cuatro vencimientos entre
@@ -625,7 +660,7 @@ likelihood ratio baja ese error al 2,2 %, a cambio de más tiempo y de una vega
 con más varianza. La tabla completa y la derivación están en el README y en
 `docs/math.md`.
 
-Los 267 tests cubren los precios de referencia, la paridad put-call, las griegas
+Los 310 tests cubren los precios de referencia, la paridad put-call, las griegas
 de primer y segundo orden, la convergencia del error como 1/√N, la recuperación
 de la volatilidad implícita, la calibración de una sonrisa, la estabilidad de la
 estructura temporal, las propiedades del ejercicio anticipado, la calibración del

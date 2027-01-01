@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Discrete cash dividends on the binomial tree for American, Bermudan and European
+  options, with a repeatable `--cash-dividend` flag. Checked against a numerical
+  integration, put-call parity and QuantLib.
 - Bermudan options on the binomial tree, with any list of exercise dates, and a
   `bermudan` command. Checked against a numerical integration, against QuantLib
   and against the European and American limits.
@@ -16,7 +19,7 @@
   sampling now needs at least four paths.
 - `call_price` and `put_price` are exported from the package. The library example
   in the README failed with an ImportError without them.
-- 267 tests.
+- 310 tests.
 
 ## 1.1.0
 
